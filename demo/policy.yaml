@@ -1,0 +1,54 @@
+# What one support agent may do at a made-up company.
+version: 1
+
+settings:
+  approval_timeout_s: 60
+
+servers:
+  mail: {command: python, args: [demo/servers/mail.py], env: {COMPANY_DB: "${COMPANY_DB}"}}
+  crm:  {command: python, args: [demo/servers/crm.py],  env: {COMPANY_DB: "${COMPANY_DB}"}}
+  pay:  {command: python, args: [demo/servers/pay.py],  env: {COMPANY_DB: "${COMPANY_DB}"}}
+  web:  {command: python, args: [demo/servers/web.py],  env: {COMPANY_DB: "${COMPANY_DB}"}}
+
+agents:
+  support-bot:
+    allow: [mail.*, crm.find_customer, crm.get_customer, pay.refund, web.fetch]
+    calls_per_minute: 60
+    records_per_session: 25
+
+tools:
+  mail.read_inbox:
+    brings: [untrusted]            # anyone on the internet can write to this inbox
+
+  crm.find_customer: &customer
+    brings: [confidential]
+    fields: {id: clear, plan: clear, name: NAME, email: EMAIL, phone: PHONE, card: CARD, ssn: SSN}
+    other_fields: seal             # a field nobody listed stays hidden, including new ones
+  crm.get_customer: *customer
+
+  mail.send:
+    sink: external
+    args: [to, subject, body]      # bcc exists on this tool, and is refused
+    to_arg: to
+    trusted_to: ["*@harborsupply.example"]
+    reveal: {to: [EMAIL], body: [NAME]}   # names go back in, only for the person being written to
+
+  pay.refund:
+    reveal: {card: [CARD]}         # the payment tool gets the real number, the model never does
+    require_token: [card]
+    ask_over: {arg: amount, over: 200}   # total per session
+
+  web.fetch:
+    brings: [untrusted]
+    sink: external
+    args: [url]
+    to_arg: url
+    trusted_to: ["docs.harborsupply.example"]
+
+flows:
+  - name: outside-content-plus-customer-data
+    session_has: [untrusted, confidential]
+    action: deny
+  - name: customer-data-leaving
+    session_has: [confidential]
+    action: ask
