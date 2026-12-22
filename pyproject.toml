@@ -1,0 +1,41 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-dlp-gateway"
+version = "0.1.0"
+description = "Data loss prevention for AI agents: an MCP gateway that decides where data may go."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{name = "Akhil Vase"}]
+dependencies = ["mcp>=2.3,<3", "pyyaml>=6", "uvicorn>=0.30", "starlette>=0.40"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.6"]
+
+[project.scripts]
+agentdlp = "agentdlp.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentdlp"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 180
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC"]
+ignore = ["E501", "UP041"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "E402", "ASYNC"]
+"attacks/*" = ["S", "E402", "ASYNC"]
+"demo/*" = ["S", "E402"]
+"bench/*" = ["S", "E402"]
